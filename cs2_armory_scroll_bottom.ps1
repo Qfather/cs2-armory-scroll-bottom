@@ -3,7 +3,7 @@
     [int]$StartDelaySec = 3,
     [int]$ClickDelayMs = 150,
     [int]$PageSettleMs = 500,
-    [double]$ScrollAmount = -1.8,
+    [int]$ScrollWheelDelta = -216,
     [switch]$DryRun
 )
 
@@ -137,17 +137,16 @@ function Invoke-Click {
 }
 
 function Invoke-Scroll {
-    param([double]$Amount)
+    param([int]$WheelDelta)
 
     if (-not $DryRun) {
-        [MouseNative]::mouse_event($MOUSEEVENTF_WHEEL, 0, 0, [int][Math]::Round($Amount * 120), [UIntPtr]::Zero)
+        [MouseNative]::mouse_event($MOUSEEVENTF_WHEEL, 0, 0, $WheelDelta, [UIntPtr]::Zero)
     }
 }
 
 function Test-StopRequested {
     return (([MouseNative]::GetAsyncKeyState($VK_RETURN) -band 0x8000) -ne 0)
 }
-
 function Read-ConfigValue {
     param(
         [string]$Path,
@@ -174,16 +173,16 @@ function Read-ConfigValue {
     return $DefaultValue
 }
 
-function Read-DoubleConfig {
+function Read-IntConfig {
     param(
         [string]$Path,
         [string]$Key,
-        [double]$DefaultValue
+        [int]$DefaultValue
     )
 
     $rawValue = Read-ConfigValue -Path $Path -Key $Key -DefaultValue ([string]$DefaultValue)
-    $parsed = 0.0
-    if ([double]::TryParse($rawValue, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$parsed)) {
+    $parsed = 0
+    if ([int]::TryParse($rawValue, [ref]$parsed)) {
         return $parsed
     }
 
@@ -191,9 +190,9 @@ function Read-DoubleConfig {
     return $DefaultValue
 }
 $ConfigPath = Join-Path $PSScriptRoot "config.ini"
-$ScrollAmount = Read-DoubleConfig -Path $ConfigPath -Key "ScrollAmount" -DefaultValue $ScrollAmount
+$ScrollWheelDelta = Read-IntConfig -Path $ConfigPath -Key "ScrollWheelDelta" -DefaultValue $ScrollWheelDelta
 Write-Host "CS2 armory scroll-bottom auto select. DryRun=$DryRun"
-Write-Host "ScrollAmount=$ScrollAmount"
+Write-Host "ScrollWheelDelta=$ScrollWheelDelta"
 Write-Host "Starting in $StartDelaySec seconds. Switch to the CS2 item selection screen. Press Enter to stop."
 Start-Sleep -Seconds $StartDelaySec
 
@@ -251,7 +250,7 @@ for ($page = 1; $page -le $MaxPages; $page++) {
         }
 
         Write-Host "Page $page done. New selections on page: $pageClicks. Scrolling down one step."
-        Invoke-Scroll -Amount $ScrollAmount
+        Invoke-Scroll -WheelDelta $ScrollWheelDelta
         Start-Sleep -Milliseconds $PageSettleMs
     }
     finally {
@@ -260,6 +259,4 @@ for ($page = 1; $page -le $MaxPages; $page++) {
 }
 
 Write-Host "Done. The script did not click Continue. Check the count manually before confirming. New selections: $clicked"
-
-
 
